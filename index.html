@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carnet de voyage pour Elisa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Lexend:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carte de voyage réaliste, sans texte superflu.
+   IDEA: une vraie carte marine où un petit bateau refait le trajet en zigzag.
+   PICTURE: l'Indonésie plein écran, océan bleu, îles vertes, pointillés bleus.
+   COLOUR and TYPE: bleus océan, verts des terres ; Lexend, Bangers pour les bulles BD.
+   LAYOUT: la carte seule ; une bulle de BD s'ouvre au-dessus de l'étape touchée. */
+:root{color-scheme:light;--ink:#14212b;--route:#0b3d91;--pin:#0b5fd1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f4c7f;color:var(--ink);font:16px/1.5 Lexend,system-ui,sans-serif}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#map{position:fixed;inset:0;width:100%;height:100%;display:block}
+.land{fill:url(#landG);stroke:#4f7d3a;stroke-width:.7px;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.reef{fill:none;stroke:#8fe0ee;stroke-opacity:.45;stroke-width:3.5;stroke-linejoin:round}
+.dots{fill:none;stroke-linecap:round}
+.pin{cursor:pointer}
+.pin circle{fill:#fff;stroke:var(--pin)}
+.pin.on circle{fill:var(--pin)}
+.pin.small circle{fill:var(--pin);stroke:#fff}
+.lbl{font-weight:700;fill:#0b2240;paint-order:stroke;stroke:#fffbe8;stroke-linejoin:round;pointer-events:none}
+.geo{font-style:italic;pointer-events:none;paint-order:stroke;stroke-linejoin:round}
+.geo.l{fill:#2f5222;stroke:#bfe0a4;font-weight:500}
+.geo.s{fill:#cfe8f7;stroke:none;font-weight:400;letter-spacing:.04em}
+.tools{position:fixed;left:14px;bottom:14px;display:flex;gap:8px}
+.rb{width:48px;height:48px;border-radius:50%;border:3px solid #14212b;background:#fff;font-size:22px;color:#14212b;box-shadow:3px 3px 0 #14212b}
+.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#fffc;border-radius:999px;padding:6px 14px;font-size:14px;transition:opacity .6s;pointer-events:none;white-space:nowrap}
+.ttl{position:fixed;top:14px;left:14px;margin:0;background:#fff;border:3px solid #14212b;border-radius:18px;box-shadow:4px 4px 0 #14212b;padding:6px 16px 4px;font:400 clamp(28px,4.4vw,46px)/1.05 Bangers,Lexend,sans-serif;letter-spacing:.03em;color:#0b3d91;max-width:calc(100vw - 28px)}
+.credit{position:fixed;right:10px;bottom:8px;font-size:13px;color:#fff9}
+</style>
+<svg id="map" viewBox="0 0 1600 650" aria-label="Carte de l'Indonésie avec l'itinéraire du voyage">
+  <defs>
+    <radialGradient id="seaG" gradientUnits="userSpaceOnUse" cx="760" cy="380" r="1100"><stop offset="0" stop-color="#2a86c4"/><stop offset=".55" stop-color="#1b689f"/><stop offset="1" stop-color="#0d416d"/></radialGradient>
+    <linearGradient id="landG" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="300" y2="650"><stop offset="0" stop-color="#9bc678"/><stop offset=".5" stop-color="#7fb062"/><stop offset="1" stop-color="#6a9b4f"/></linearGradient>
+    <mask id="doneM" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1800" height="900"><path id="maskP" fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"/></mask>
+  </defs>
+  <rect x="-3000" y="-3000" width="7600" height="6650" fill="url(#seaG)"/>
+  <g id="land"></g><g id="geo"></g>
+  <path id="todo" class="dots"/><path id="done" class="dots" mask="url(#doneM)"/>
+  <g id="pins"></g><g id="boat"></g>
+</svg>
+<h1 class="ttl">Carnet de voyage pour Elisa</h1>
+<div class="tools"><button class="rb" id="replay" aria-label="Relancer le bateau" title="Relancer le bateau">↺</button></div>
+<div class="hint" id="hint">Touche une étape pour voir les photos</div>
+<div class="credit">Carte : Natural Earth</div>
+
+<style>
+.bub{position:fixed;z-index:5;width:min(420px,calc(100vw - 20px));background:#fff;border:3px solid #14212b;border-radius:26px;box-shadow:6px 6px 0 #14212b;display:flex;flex-direction:column;opacity:0;transform:scale(.85);transform-origin:var(--tx,50%) 100%;pointer-events:none;transition:opacity .2s,transform .3s cubic-bezier(.2,1.4,.4,1)}
+.bub.open{opacity:1;transform:none;pointer-events:auto}
+.bub::before,.bub::after{content:"";position:absolute;left:var(--tx,50%);width:0;height:0;border-style:solid}
+.bub::before{bottom:-26px;margin-left:-14px;border-width:26px 14px 0;border-color:#14212b transparent transparent}
+.bub::after{bottom:-19px;margin-left:-10px;border-width:21px 10px 0;border-color:#fff transparent transparent}
+.bt{display:flex;align-items:flex-start;gap:10px;padding:14px 16px 6px}
+.bt h2{margin:0;font:400 clamp(30px,4vw,38px)/1 Bangers,Lexend,sans-serif;letter-spacing:.02em;color:#0b3d91}
+.bt small{display:block;color:#d9482b;font-weight:700;font-size:14px}
+.x{margin-left:auto;flex:none;width:40px;height:40px;border-radius:50%;border:2px solid #14212b;background:#fff;font-size:20px;line-height:1}
+.bb{overflow-y:auto;padding:0 16px 14px;overscroll-behavior:contain}
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gal button{flex:0 0 100%;scroll-snap-align:start;border:2px solid #14212b;padding:0;border-radius:14px;overflow:hidden;height:clamp(170px,26vh,250px);background:#ddd}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gn{display:flex;align-items:center;gap:8px;margin:6px 0}
+.gn span{flex:1;font-size:13px;color:#4a5a66}
+.sq{width:44px;height:44px;border-radius:50%;border:2px solid #14212b;background:#fff;font-size:18px}
+.sq:disabled{opacity:.3}
+.bb p{margin:6px 0 8px;font-size:15px}
+.bb h3{margin:8px 0 2px;font-size:14px}
+.bb ul{margin:0;padding-left:18px;font-size:15px}
+.bf{display:flex;justify-content:space-between;gap:8px;padding:10px 16px 14px;border-top:2px dashed #14212b33}
+.lk{min-height:44px;border:2px solid #14212b;border-radius:999px;background:#ffd23f;padding:0 14px;font-weight:700}
+.lk.alt{background:#fff}
+</style>
+<div class="bub" id="bub" role="dialog" aria-labelledby="bTitle">
+  <div class="bt"><div><small id="bWhere"></small><h2 id="bTitle"></h2></div><button class="x" id="bX" aria-label="Fermer">×</button></div>
+  <div class="bb">
+    <div class="gal" id="gal"></div>
+    <div class="gn"><button class="sq" id="gP" aria-label="Photo précédente">‹</button><span id="gCap"></span><button class="sq" id="gN" aria-label="Photo suivante">›</button></div>
+    <p id="bText"></p><h3>À faire</h3><ul id="bTodo"></ul>
+  </div>
+  <div class="bf"><button class="lk alt" id="sPrev">← Étape précédente</button><button class="lk" id="sNext">Étape suivante →</button></div>
+</div>
+
+<style>
+.lb{position:fixed;inset:0;z-index:20;background:#000e;display:none;align-items:center;justify-content:center;padding:56px 12px 72px}
+.lb.open{display:flex}
+.lb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px}
+.lb .x{position:absolute;top:10px;right:10px}
+.lbn{position:absolute;bottom:14px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:14px;color:#fff;font-size:14px}
+</style>
+<div class="lb" id="lb" role="dialog" aria-label="Photo en grand"><button class="x" id="lbX" aria-label="Fermer">×</button><img id="lbImg" alt=""><div class="lbn"><button class="sq" id="lbP" aria-label="Précédente">‹</button><span id="lbCap"></span><button class="sq" id="lbN" aria-label="Suivante">›</button></div></div>
+
+<script>
+{
+const k=1600/48, P=([lon,lat])=>[(lon-94)*k,(7.5-lat)*k];
+const ISL={Java:'2 semaines',Lombok:'1 semaine',Flores:'2 semaines',Sulawesi:'1 mois'};
+const S=[
+ {name:'Jakarta',isl:'Java',ll:[106.85,-6.2],kind:'small',lab:'✈ Jakarta'},
+ {name:'Karimunjawa',isl:'Java',ll:[110.43,-5.86],z:5,
+  text:"Un petit archipel au large de Java : eau turquoise, noix de coco fraîche à l'ombre des arbres et couchers de soleil rouge vif.",
+  todo:["Faire le tour des îlots en bateau","Snorkeler sur les récifs","Regarder le soleil se coucher depuis la plage"],
+  ph:[['karimunjawa-coco','Noix de coco sur la plage'],['karimunjawa-sunset','Coucher de soleil sur la mer de Java']]},
+ {name:'Mont Bromo',isl:'Java',ll:[112.95,-7.94],z:4.5,
+  text:"La caldeira du Tengger au petit matin : le Bromo qui fume, le cône du Batok et la mer de sable, avec le Semeru au loin.",
+  todo:["Monter au point de vue avant l'aube","Traverser la mer de sable","Grimper jusqu'au bord du cratère"],
+  ph:[['bromo-panorama','Le Bromo, le Batok et le Semeru au lever du jour'],['bromo-batok','Le Batok depuis la mer de sable']]},
+ {name:'Tetebatu',isl:'Lombok',ll:[116.42,-8.6],z:4,
+  text:"Un village au pied du Rinjani, entouré de rizières en terrasses. On s'y balade à pied entre les champs, les cabanes et la forêt des singes.",
+  todo:["Marcher dans les rizières en terrasses","Aller voir les macaques dans la forêt","Chercher les cascades des environs"],
+  ph:[['tetebatu-terraces','Rizières et cabane, Tetebatu'],['tetebatu-farmer','Dans les rizières'],['tetebatu-macaque','Macaque dans la forêt']]},
+ {isl:'Flores',ll:[119.88,-8.5],kind:'way'},
+ {name:'Flores',isl:'Flores',ll:[121.04,-8.56],z:7,
+  text:"Deux semaines de road trip à moto d'ouest en est : routes côtières au pied des falaises, rizières, cabanes en bambou face à l'océan et snorkeling avec une tortue et des poissons-clowns.",
+  todo:["Longer la côte à moto","S'arrêter dans les rizières et les villages","Snorkeler avec les tortues"],
+  ph:[['flores-motorbikes','Pause moto sous les cocotiers'],['flores-cliff-road','La route côtière'],['flores-mountain','Vue sur les îles depuis la route'],['flores-huts','Cabanes en bambou face à la mer'],['flores-terraces','Rizières en terrasses'],['flores-turtle','Tortue imbriquée'],['flores-clownfish','Poisson-clown dans son anémone']]},
+ {isl:'Flores',ll:[122.2,-8.62],kind:'way'},
+ {name:'Makassar',isl:'Sulawesi',ll:[119.42,-5.14],kind:'small',left:1},
+ {name:'Lac Paisupok',isl:'Sulawesi',ll:[123.05,-1.25],z:4,
+  text:"Sur l'île de Peleng, dans l'archipel des Banggai : un lac à l'eau si claire qu'on voit chaque tronc au fond. Pour y arriver, scooter, pick-up et un peu de débrouille.",
+  todo:["Se baigner dans le lac Paisupok","Explorer les îles Banggai","Accepter les trajets improvisés"],
+  ph:[['paisupok-lake','Le lac Paisupok'],['banggai-pickup','Scooter chargé dans un pick-up, près des Banggai']]},
+ {name:'Îles Togian',isl:'Sulawesi',ll:[121.95,-0.37],z:4,left:1,
+  text:"Au milieu du golfe de Tomini, des îles couvertes de jungle et des plages de sable blanc où l'on est souvent seul.",
+  todo:["Passer d'île en île en bateau","Snorkeler sur les récifs","Ne rien faire sur une plage déserte"],
+  ph:[['togian-beach','Plage de sable blanc, îles Togian']]},
+ {name:'Nord de Sulawesi',isl:'Sulawesi',ll:[125.2,1.5],z:4,
+  text:"La dernière étape, tout au nord de Sulawesi, face à face avec les macaques noirs à crête, qu'on ne trouve que sur cette île.",
+  todo:["Partir à la recherche des macaques noirs à crête","Guetter les tarsiers à la tombée de la nuit"],
+  ph:[['sulawesi-macaque','Macaque noir à crête']]}
+];
+const GEO=[['l','Java',[108.6,-7.25],18],['l','Kalimantan',[113.6,-0.6],20],['l','Sulawesi',[120.25,-2.6],18],['l','Sumatra',[101.6,-1.4],20],['l','Bali',[115.15,-8.38],12],
+ ['s','Mer de Java',[113.8,-4.7],15],['s','Mer de Flores',[123.6,-7.1],15],['s','Mer de Banda',[127,-5.6],15],['s','Océan Indien',[109,-10.6],17],['s','Mer de Célèbes',[122.2,3.6],15],['s','Détroit de Makassar',[117.6,-2.4],13]];
+S.forEach(s=>{s.xy=P(s.ll);s.photo=!!s.ph});
+const PH=S.map((s,i)=>s.photo?i:-1).filter(i=>i>=0);
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg', svg=$('map'), bub=$('bub');
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// zigzag route
+const pts=[],stopAt=[0];
+for(let i=0;i<S.length-1;i++){
+  const [a,b]=[S[i].xy,S[i+1].xy],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy),nx=-dy/d,ny=dx/d,n=Math.max(4,Math.round(d/3));
+  for(let j=(i?1:0);j<=n;j++){const t=j/n,o=Math.sin(t*d/38*2*Math.PI)*5.5*Math.sin(Math.PI*t);pts.push([a[0]+dx*t+nx*o,a[1]+dy*t+ny*o])}
+  stopAt.push(pts.length-1);
+}
+const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));
+const TOT=cum[cum.length-1], D='M'+pts.map(p=>p[0].toFixed(1)+' '+p[1].toFixed(1)).join('L');
+['todo','done','maskP'].forEach(id=>$(id).setAttribute('d',D));
+const ML=$('maskP').getTotalLength();$('maskP').style.strokeDasharray=ML+1;
+
+// pins, labels
+const pins={};
+S.forEach((s,i)=>{if(s.kind==='way')return;
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','pin '+(s.kind||''));
+  if(s.photo){g.setAttribute('tabindex',0);g.setAttribute('role','button');g.setAttribute('aria-label','Voir '+s.name);
+    g.addEventListener('click',e=>{e.stopPropagation();openStop(i)});g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openStop(i)}})}
+  g.innerHTML=`<circle cx="${s.xy[0]}" cy="${s.xy[1]}"/><text class="lbl">${esc(s.lab||s.name)}</text>`;
+  $('pins').append(g);pins[i]=g});
+$('geo').innerHTML=GEO.map(([c,t,ll])=>{const p=P(ll);return `<text class="geo ${c}" x="${p[0]}" y="${p[1]}" text-anchor="middle">${esc(t)}</text>`}).join('');
+$('boat').innerHTML='<g id="boatI"><path d="M-15 1 L15 1 L9 9 L-10 9 Z" fill="#8a4a22" stroke="#14212b" stroke-width="1.2"/><path d="M0 -21 L0 0 L-13 0 Z" fill="#fff" stroke="#14212b" stroke-width="1.2"/><path d="M2 -17 L2 -1 L12 -1 Z" fill="#ffd23f" stroke="#14212b" stroke-width="1.2"/></g>';
+const boat=$('boatI');let dist=0,dir=1;
+
+// sizing at current zoom
+let vb=[0,0,1600,650];
+function posAt(L){let lo=0,hi=cum.length-1;while(hi-lo>1){const m=(lo+hi)>>1;cum[m]<=L?lo=m:hi=m}
+  const t=(L-cum[lo])/((cum[hi]-cum[lo])||1),a=pts[lo],b=pts[hi];if(Math.abs(b[0]-a[0])>.3)dir=b[0]<a[0]?-1:1;return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function draw(){const s=vb[2]/(svg.clientWidth||1);
+  Object.entries(pins).forEach(([i,g])=>{const st=S[i],c=g.firstChild,t=g.lastChild;
+    c.setAttribute('r',(st.photo?8:6)*s);c.setAttribute('stroke-width',(st.photo?3.5:2.5)*s);
+    t.setAttribute('font-size',(st.photo?15:13)*s);t.setAttribute('stroke-width',4*s);t.setAttribute('text-anchor',st.left?'end':'start');
+    t.setAttribute('x',st.xy[0]+(st.left?-14:14)*s);t.setAttribute('y',st.xy[1]+5*s)});
+  for(const t of $('geo').children){const z=GEO[[...t.parentNode.children].indexOf(t)][3];t.setAttribute('font-size',z*s);t.setAttribute('stroke-width',3*s)}
+  for(const id of ['todo','done']){const p=$(id);p.style.strokeWidth=(id==='done'?5:4)*s;p.style.strokeDasharray=`0 ${10*s}`;p.style.stroke=id==='done'?'#08306e':'#cfe6ff'}
+  $('maskP').style.strokeWidth=30*s;$('maskP').style.strokeDashoffset=ML+1-ML*dist/TOT;
+  const b=posAt(dist);boat.setAttribute('transform',`translate(${b[0]} ${b[1]-3*s}) scale(${1.2*s*dir} ${1.2*s})`);
+  if(bub.classList.contains('open'))place();
+}
+function setVB(v){vb=v;svg.setAttribute('viewBox',v.map(n=>n.toFixed(2)).join(' '));draw()}
+function fit(box,f=[.5,.5]){const a=svg.clientWidth/svg.clientHeight;let w=box[2],h=box[3];if(w/h<a)w=h*a;else h=w/a;
+  return [box[0]+box[2]/2-w*f[0],box[1]+box[3]/2-h*f[1],w,h]}
+const overview=()=>fit([380,150,740,410]);
+const stopView=s=>{const w=(s.z||4.5)*k*(innerWidth<600?1.25:1);return fit([s.xy[0]-w/2,s.xy[1]-w*.35,w,w*.7],[.5,.8])};
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+let tw=0;
+function zoomTo(t,ms=1200){const id=++tw,a=vb.slice();return new Promise(res=>{if(RM){setVB(t);return res(1)}const t0=performance.now();
+  const st=n=>{if(id!==tw)return res(0);const p=Math.min(1,(n-t0)/ms),e=ease(p);setVB(a.map((v,i)=>v+(t[i]-v)*e));p<1?requestAnimationFrame(st):res(1)};requestAnimationFrame(st)})}
+
+// boat voyage (slow, pauses at each photo stop)
+const SPEED=18, stopD=stopAt.map(i=>cum[i]);let last=0,wait=0,sailing=true;
+function sail(n){const dt=Math.min(.05,(n-(last||n))/1000);last=n;
+  if(sailing&&dist<TOT){if(wait>0)wait-=dt;else{const before=dist;dist=Math.min(TOT,dist+SPEED*dt);
+    stopD.forEach((d,i)=>{if(i&&S[i].photo&&before<d&&dist>=d){dist=d;wait=1.4}})}draw()}
+  requestAnimationFrame(sail)}
+$('replay').onclick=()=>{dist=0;wait=.6;sailing=true;closeBub()};
+if(RM)dist=TOT;
+
+// comic bubble
+let cur=-1,gi=0;
+function openStop(i){const s=S[i];cur=i;$('hint').style.opacity=0;
+  Object.values(pins).forEach(g=>g.classList.remove('on'));pins[i].classList.add('on');
+  bub.classList.remove('open');
+  $('bWhere').textContent=`${s.isl} · ${ISL[s.isl]}`;$('bTitle').textContent=s.name;$('bText').textContent=s.text;
+  $('bTodo').innerHTML=s.todo.map(t=>`<li>${esc(t)}</li>`).join('');
+  $('gal').innerHTML=s.ph.map((p,n)=>`<button data-n="${n}" aria-label="Agrandir : ${esc(p[1])}"><img src="img/${p[0]}.jpg" alt="${esc(p[1])}"></button>`).join('');
+  $('gal').scrollLeft=0;gi=0;capt();
+  const k2=PH.indexOf(i);$('sPrev').disabled=k2===0;$('sNext').textContent=k2===PH.length-1?'Fin du voyage ✓':'Étape suivante →';
+  zoomTo(stopView(s)).then(ok=>{if(ok&&cur===i){place();bub.classList.add('open');$('bX').focus({preventScroll:true})}});
+}
+function place(){if(cur<0)return;const s=S[cur],pt=svg.createSVGPoint();pt.x=s.xy[0];pt.y=s.xy[1];
+  const q=pt.matrixTransform(svg.getScreenCTM()),bw=bub.offsetWidth,top=12,avail=q.y-34-top;
+  bub.style.maxHeight=Math.max(220,avail)+'px';const bh=bub.offsetHeight;
+  const left=Math.min(Math.max(10,q.x-bw/2),innerWidth-bw-10);
+  bub.style.left=left+'px';bub.style.top=Math.max(top,q.y-34-bh)+'px';
+  bub.style.setProperty('--tx',Math.min(Math.max(30,q.x-left),bw-30)+'px')}
+function closeBub(){if(cur<0&&!bub.classList.contains('open'))return;bub.classList.remove('open');Object.values(pins).forEach(g=>g.classList.remove('on'));cur=-1;zoomTo(overview())}
+function capt(){const s=S[cur];$('gCap').textContent=`${gi+1}/${s.ph.length} · ${s.ph[gi][1]}`;$('gP').disabled=gi===0;$('gN').disabled=gi===s.ph.length-1}
+function goPh(n){const b=$('gal').children[n];if(!b)return;gi=n;$('gal').scrollTo({left:b.offsetLeft-$('gal').offsetLeft,behavior:RM?'auto':'smooth'});capt()}
+$('gal').addEventListener('scroll',()=>{const g=$('gal'),n=Math.round(g.scrollLeft/(g.clientWidth+8));if(n!==gi&&cur>=0){gi=n;capt()}},{passive:true});
+$('gP').onclick=()=>goPh(gi-1);$('gN').onclick=()=>goPh(gi+1);
+$('gal').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openLB(+b.dataset.n)});
+$('bX').onclick=closeBub;
+$('sNext').onclick=()=>{const k2=PH.indexOf(cur);k2<PH.length-1?openStop(PH[k2+1]):closeBub()};
+$('sPrev').onclick=()=>{const k2=PH.indexOf(cur);if(k2>0)openStop(PH[k2-1])};
+svg.addEventListener('click',()=>{if(cur>=0)closeBub()});
+
+// lightbox
+let li=0;
+function openLB(n){li=n;showLB();$('lb').classList.add('open');$('lbX').focus()}
+function showLB(){const p=S[cur].ph[li];$('lbImg').src=`img/${p[0]}.jpg`;$('lbImg').alt=p[1];$('lbCap').textContent=`${li+1}/${S[cur].ph.length} · ${p[1]}`}
+const lbStep=d=>{const n=S[cur].ph.length;li=(li+d+n)%n;showLB()};
+const lbClose=()=>$('lb').classList.remove('open');
+$('lbX').onclick=lbClose;$('lbP').onclick=()=>lbStep(-1);$('lbN').onclick=()=>lbStep(1);
+$('lb').addEventListener('click',e=>{if(e.target.id==='lb')lbClose()});
+addEventListener('keydown',e=>{const lo=$('lb').classList.contains('open');
+  if(e.key==='Escape')lo?lbClose():closeBub();
+  if(lo&&e.key==='ArrowRight')lbStep(1);if(lo&&e.key==='ArrowLeft')lbStep(-1)});
+
+// start
+const ro=new ResizeObserver(()=>{cur>=0?setVB(stopView(S[cur])):setVB(overview())});ro.observe(svg);
+setVB(overview());
+setTimeout(()=>{$('hint').style.opacity=0},7000);
+fetch('map.json').then(r=>r.json()).then(m=>{const d=m.other+m.indo;
+  $('land').innerHTML=`<path class="reef" d="${d}"/><path class="land" d="${d}"/>`;requestAnimationFrame(sail)})
+ .catch(()=>{$('hint').textContent='Carte indisponible';requestAnimationFrame(sail)});
+}
+</script>
+</body>
+</html>
