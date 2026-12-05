@@ -37,7 +37,7 @@ button{font:inherit;cursor:pointer}
 .geo.s{fill:#cfe8f7;stroke:none;font-weight:400;letter-spacing:.04em}
 .tools{position:fixed;left:14px;bottom:14px;display:flex;gap:8px}
 .rb{width:48px;height:48px;border-radius:50%;border:3px solid #14212b;background:#fff;font-size:22px;color:#14212b;box-shadow:3px 3px 0 #14212b}
-.hint{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#fffc;border-radius:999px;padding:6px 14px;font-size:14px;transition:opacity .6s;pointer-events:none;white-space:nowrap}
+.hint{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:#fffc;border-radius:999px;padding:6px 14px;font-size:14px;transition:opacity .6s;pointer-events:none;white-space:nowrap}
 .ttl{position:fixed;top:14px;left:14px;margin:0;background:#fff;border:3px solid #14212b;border-radius:18px;box-shadow:4px 4px 0 #14212b;padding:6px 16px 4px;font:400 clamp(28px,4.4vw,46px)/1.05 Bangers,Lexend,sans-serif;letter-spacing:.03em;color:#0b3d91;max-width:calc(100vw - 28px)}
 .credit{position:fixed;right:10px;bottom:8px;font-size:13px;color:#fff9}
 </style>
@@ -118,7 +118,7 @@ const ISL={Java:'2 semaines',Lombok:'1 semaine',Flores:'2 semaines',Sulawesi:'1 
 const S=[
  {name:'Jakarta',isl:'Java',ll:[106.665,-6.12],a:'t',always:1,lab:'✈ Jakarta',start:1},
  {kind:'way',ll:[107.279,-6.282]},{kind:'way',ll:[108.541,-7.376]},{kind:'way',ll:[108.634,-7.675]},
- {name:'Karimunjawa',isl:'Java',ll:[110.428,-5.86],a:'t',main:1,z:5,
+ {name:'Karimunjawa',isl:'Java',ll:[110.428,-5.86],a:'r',main:1,z:5,
   text:"Un petit archipel au large de Java, qu'on rejoint en bateau (peu de places : réserver tôt).",
   todo:["Une excursion en bateau vers deux îles désertes","Du snorkeling sur deux spots","Le tour de l'île en scooter","Le coucher de soleil depuis la plage"],
   ph:[['karimunjawa-coco','Noix de coco à l\'ombre, Karimunjawa'],['karimunjawa-sunset','Coucher de soleil sur la mer de Java']]},
@@ -209,7 +209,7 @@ function draw(){const s=vb[2]/(svg.clientWidth||1);
 function setVB(v){vb=v;svg.setAttribute('viewBox',v.map(n=>n.toFixed(2)).join(' '));draw()}
 function fit(box,f=[.5,.5]){const a=svg.clientWidth/svg.clientHeight;let w=box[2],h=box[3];if(w/h<a)w=h*a;else h=w/a;
   return [box[0]+box[2]/2-w*f[0],box[1]+box[3]/2-h*f[1],w,h]}
-const overview=()=>fit([330,140,840,420]);
+const overview=()=>innerWidth<600?fit([300,150,930,400]):fit([330,140,840,420]);
 const stopView=s=>{const w=(s.z||(s.main?4.5:3.2))*k*(innerWidth<600?1.25:1);return fit([s.xy[0]-w/2,s.xy[1]-w*.35,w,w*.7],[.5,.8])};
 const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
 let tw=0;
@@ -233,7 +233,7 @@ function openStop(i){const s=S[i];cur=i;$('hint').style.opacity=0;
   $('bWhere').textContent=`${s.isl} · ${ISL[s.isl]}`;$('bTitle').textContent=s.name;$('bText').textContent=s.text;
   const hasT=!!s.todo;$('bTodoH').hidden=!hasT;$('bTodo').hidden=!hasT;$('bTodo').innerHTML=hasT?s.todo.map(t=>`<li>${esc(t)}</li>`).join(''):'';
   const hasP=s.photo;$('gal').hidden=!hasP;$('gnav').hidden=!hasP;
-  $('gal').innerHTML=hasP?s.ph.map((p,n)=>`<button data-n="${n}" aria-label="Agrandir : ${esc(p[1])}"><img src="${window.IMG}${p[0]}.jpg" alt="${esc(p[1])}" onerror="if(window.IMG){window.IMG='';this.src='${p[0]}.jpg'}"></button>`).join(''):'';
+  $('gal').innerHTML=hasP?s.ph.map((p,n)=>`<button data-n="${n}" aria-label="Agrandir : ${esc(p[1])}"><img src="${window.IMG}${p[0]}.jpg" alt="${esc(p[1])}" onerror="if(!this.dataset.r){this.dataset.r=1;window.IMG='';this.src='${p[0]}.jpg'}"></button>`).join(''):'';
   $('gal').scrollLeft=0;gi=0;if(hasP)capt();
   const k2=PH.indexOf(i);$('sPrev').disabled=k2===0;$('sNext').textContent=k2===PH.length-1?'Fin du voyage ✓':'Étape suivante →';
   zoomTo(stopView(s)).then(ok=>{if(ok&&cur===i){place();bub.classList.add('open');$('bX').focus({preventScroll:true})}});
@@ -258,7 +258,7 @@ svg.addEventListener('click',()=>{if(cur>=0)closeBub()});
 // lightbox
 let li=0;
 function openLB(n){li=n;showLB();$('lb').classList.add('open');$('lbX').focus()}
-function showLB(){const p=S[cur].ph[li],im=$('lbImg');im.onerror=()=>{im.onerror=null;if(window.IMG){window.IMG='';im.src=p[0]+'.jpg'}};im.src=window.IMG+p[0]+'.jpg';$('lbImg').alt=p[1];$('lbCap').textContent=`${li+1}/${S[cur].ph.length} · ${p[1]}`}
+function showLB(){const p=S[cur].ph[li],im=$('lbImg');im.onerror=()=>{im.onerror=null;if(im.src.includes('/img/')){window.IMG='';im.src=p[0]+'.jpg'}};im.src=window.IMG+p[0]+'.jpg';$('lbImg').alt=p[1];$('lbCap').textContent=`${li+1}/${S[cur].ph.length} · ${p[1]}`}
 const lbStep=d=>{const n=S[cur].ph.length;li=(li+d+n)%n;showLB()};
 const lbClose=()=>$('lb').classList.remove('open');
 $('lbX').onclick=lbClose;$('lbP').onclick=()=>lbStep(-1);$('lbN').onclick=()=>lbStep(1);
